@@ -22,7 +22,7 @@ const rateLimitMap = new Map<string, WindowEntry>();
 setInterval(() => {
   const now = Date.now();
   for (const [key, entry] of rateLimitMap.entries()) {
-    if (entry.resetAt < now) rateLimitMap.delete(key);
+    if (entry.resetAt <= now) rateLimitMap.delete(key);
   }
 }, 5 * 60_000).unref?.();
 
@@ -34,7 +34,7 @@ export function checkRateLimit(key: string, maxCalls = MAX_CALLS): void {
   const now = Date.now();
   const entry = rateLimitMap.get(key);
 
-  if (!entry || entry.resetAt < now) {
+  if (!entry || entry.resetAt <= now) {
     rateLimitMap.set(key, { count: 1, resetAt: now + WINDOW_MS });
     return;
   }
@@ -75,9 +75,9 @@ export function sanitiseQuery(raw: unknown, maxLength = 200): string {
  */
 export function sanitiseId(raw: unknown, maxLength = 64): string {
   if (raw === null || raw === undefined) return "";
-  const str = String(raw).trim().slice(0, maxLength);
+  const str = String(raw).trim();
   // Allow: letters, digits, hyphens, underscores — nothing else
-  if (!/^[\w\-]+$/.test(str)) {
+  if (str.length > maxLength || !/^[\w\-]+$/.test(str)) {
     throw Object.assign(new Error("Invalid identifier format."), { status: 400 });
   }
   return str;

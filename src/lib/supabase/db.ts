@@ -134,8 +134,8 @@ export async function fetchPlaylists(userId: string): Promise<DBPlaylist[]> {
     description: p.description ?? "",
     cover_art: p.cover_art ?? undefined,
     tracks: tracksByPlaylist[p.id] ?? [],
-    created_at: new Date(p.created_at).getTime(),
-    updated_at: new Date(p.updated_at).getTime(),
+    created_at: new Date(p.created_at ?? 0).getTime(),
+    updated_at: new Date(p.updated_at ?? 0).getTime(),
   }));
 }
 
@@ -263,7 +263,7 @@ export async function fetchUserProfile(
     .single();
 
   if (error && error.code !== "PGRST116") console.error("[db] fetchUserProfile:", error.message);
-  return data ?? null;
+  return data ? { avatar_url: data.avatar_url ?? undefined, display_name: data.display_name ?? undefined } : null;
 }
 
 export async function upsertUserProfile(

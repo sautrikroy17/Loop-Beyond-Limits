@@ -10,6 +10,7 @@ export interface Track {
   albumArt: string;
   youtubeId?: string;
   durationMs?: number;
+  microLabel?: string;
 }
 
 interface PlaybackState {
@@ -30,6 +31,8 @@ interface PlaybackState {
 
   playTrack: (track: Track) => void;
   setPlaying: (playing: boolean) => void;
+  pause: () => void;
+  setQueue: (tracks: Track[]) => void;
   togglePlayPause: () => void;
   setVolume: (vol: number) => void;
   setProgress: (prog: number) => void;
@@ -80,24 +83,27 @@ function buildAutoplaySeed(currentTrack: Track): string {
   return currentTrack.youtubeId ?? currentTrack.id;
 }
 
+let refillGeneration = 0;
+
 async function backgroundRefill(seedTrack: Track, currentQueue: Track[]) {
+  const generation = ++refillGeneration;
   if (currentQueue.length >= 20) return;
   try {
     const seed = seedTrack.youtubeId ?? seedTrack.id;
     const recs = await getRecommendationsFn({ data: seed });
-    if (!recs?.length) {
-      usePlayback.setState({ isAutoQueuing: false });
-      return;
-    }
-    const existing = new Set([seedTrack.id, ...currentQueue.map((t) => t.id)]);
-    const fresh = (recs as Track[]).filter((t) => !existing.has(t.id));
-
-    usePlayback.setState((s) => ({
-      queue: [...s.queue, ...fresh].slice(0, 30),
-      isAutoQueuing: false,
-    }));
+    if (generation !== refillGeneration) return;
+    usePlayback.setState((state) => {
+      if (!state.isAutoplay || state.currentTrack?.id !== seedTrack.id) return { isAutoQueuing: false };
+      const existing = new Set([seedTrack.id, ...state.queue.map(track => track.id)]);
+      const fresh = (recs as Track[] || []).filter(track => {
+        if (existing.has(track.id)) return false;
+        existing.add(track.id);
+        return true;
+      });
+      return { queue: [...state.queue, ...fresh].slice(0, 30), isAutoQueuing: false };
+    });
   } catch {
-    usePlayback.setState({ isAutoQueuing: false });
+    if (generation === refillGeneration) usePlayback.setState({ isAutoQueuing: false });
   }
 }
 
@@ -120,6 +126,7 @@ export const usePlayback = create<PlaybackState>()(
       isAutoplay: true,
 
       playTrack: (track) => {
+        ++refillGeneration;
         set((state) => {
           const history = state.currentTrack
             ? [...state.history, state.currentTrack].slice(-50) // keep last 50
@@ -132,6 +139,7 @@ export const usePlayback = create<PlaybackState>()(
             duration: 0,
             history,
             isLoadingTrack: true,
+            isAutoQueuing: false,
           };
         });
 
@@ -144,6 +152,11 @@ export const usePlayback = create<PlaybackState>()(
       },
 
       setPlaying: (playing) => set({ isPlaying: playing }),
+      pause: () => set({ isPlaying: false }),
+      setQueue: (tracks) => {
+        ++refillGeneration;
+        set({ queue: [...tracks], isAutoQueuing: false });
+      },
 
       togglePlayPause: () => {
         const { isPlaying, currentTrack } = get();
@@ -167,6 +180,7 @@ export const usePlayback = create<PlaybackState>()(
       },
       reorderQueue: (oldIndex, newIndex) =>
         set((s) => {
+          if (!Number.isInteger(oldIndex) || !Number.isInteger(newIndex) || oldIndex < 0 || newIndex < 0 || oldIndex >= s.queue.length || newIndex >= s.queue.length) return s;
           const q = [...s.queue];
           const [moved] = q.splice(oldIndex, 1);
           q.splice(newIndex, 0, moved);
@@ -181,6 +195,7 @@ export const usePlayback = create<PlaybackState>()(
         }),
       toggleAutoplay: () => {
         const next = !get().isAutoplay;
+        if (!next) ++refillGeneration;
         set({
           isAutoplay: next,
           // Turning OFF: wipe the auto-filled queue immediately → music stops after current track
@@ -261,10 +276,12 @@ export const usePlayback = create<PlaybackState>()(
             return;
           }
 
+          const generation = ++refillGeneration;
           set({ isAutoQueuing: true });
           try {
             const seed = buildAutoplaySeed(currentTrack);
             const recs = await getRecommendationsFn({ data: seed });
+            if (generation !== refillGeneration || get().currentTrack?.id !== currentTrack.id || !get().isAutoplay) return;
 
             if (recs?.length) {
               const tracks = recs as Track[];
@@ -286,6 +303,8 @@ export const usePlayback = create<PlaybackState>()(
           } catch (e) {
             console.warn("[Loop] Autoplay fetch failed:", e);
           }
+
+          if (generation !== refillGeneration || get().currentTrack?.id !== currentTrack.id || !get().isAutoplay) return;
 
           // ── Case 3: API failed — replay history (music NEVER stops) ──
           if (nextHistory.length > 0) {

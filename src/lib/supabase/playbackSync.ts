@@ -25,10 +25,7 @@ type PlaybackSyncEvent = {
 export function initPlaybackSync(userId: string) {
   if (syncChannel && currentUserId === userId) return;
 
-  if (syncChannel) {
-    supabase.removeChannel(syncChannel);
-  }
-
+  stopPlaybackSync();
   currentUserId = userId;
   const topic = `playback-sync-${userId}`;
 
@@ -38,15 +35,18 @@ export function initPlaybackSync(userId: string) {
     },
   });
 
-  syncChannel
+  const channel = syncChannel;
+  channel
     .on("broadcast", { event: "playback-update" }, (payload) => {
+      if (syncChannel !== channel) return;
       const data = payload.payload as PlaybackSyncEvent;
+      if (!data || typeof data.deviceId !== "string") return;
       // Ignore our own broadcast echoes
       if (data.deviceId === localDeviceId) return;
       handleRemoteEvent(data);
     })
     .subscribe((status) => {
-      if (status === "SUBSCRIBED") {
+      if (syncChannel === channel && status === "SUBSCRIBED") {
         // When we join, ask if anyone is playing anything so we can catch up
         broadcastEvent({ type: "SYNC_REQUEST" });
       }
@@ -77,6 +77,7 @@ export function stopPlaybackSync() {
     unsubscribePlayback();
     unsubscribePlayback = null;
   }
+  isApplyingSync = false;
 }
 
 // ── Incoming ──────────────────────────────────────────────────────
@@ -90,26 +91,29 @@ function handleRemoteEvent(data: PlaybackSyncEvent) {
       _forceBroadcast({ type: "SYNC_STATE" });
     }
   } else if (data.type === "SYNC_STATE") {
+    if ((data.track !== undefined && data.track !== null && typeof data.track.id !== "string") ||
+        (data.queue !== undefined && (!Array.isArray(data.queue) || data.queue.some(track => !track || typeof track.id !== "string")))) return;
     isApplyingSync = true;
-    usePlayback.setState((state) => {
-      const isNewTrack = state.currentTrack?.id !== data.track?.id;
+    try {
+      usePlayback.setState((state) => {
+      const isNewTrack = data.track !== undefined && state.currentTrack?.id !== data.track?.id;
 
       return {
-        currentTrack: data.track ?? state.currentTrack,
-        queue: data.queue || state.queue,
+        currentTrack: data.track === undefined ? state.currentTrack : data.track,
+        queue: data.queue === undefined ? state.queue : data.queue.slice(0, 50),
         // Only reset progress on a new track, otherwise keep local progress
-        progress: isNewTrack ? (data.progress || 0) : state.progress,
+        progress: isNewTrack ? (typeof data.progress === "number" && Number.isFinite(data.progress) ? Math.max(0, data.progress) : 0) : state.progress,
         // ✅ Fixed: was inverted (data.isPlaying ? false : ...). Use remote value directly.
         // Set to false on incoming sync so user can decide to press play on this device.
         isPlaying: false,
         youtubePlayerReady: isNewTrack ? false : state.youtubePlayerReady,
       };
-    });
-
-    // Ensure Zustand listeners that fire synchronously have time to run before unblocking
-    setTimeout(() => {
+      });
+    } finally {
+      // Zustand subscribers run synchronously, so local user actions immediately
+      // after remote events remain eligible for broadcast.
       isApplyingSync = false;
-    }, 100);
+    }
   }
 }
 

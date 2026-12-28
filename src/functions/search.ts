@@ -9,6 +9,7 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestIP, getRequestHeader } from "@tanstack/react-start/server";
 import {
   searchYouTubeMusic,
   getRelatedTracks,
@@ -16,7 +17,15 @@ import {
 } from "../server/services/youtubeMusic";
 import { searchSpotifyTracks, getRecommendations } from "../server/services/spotify";
 import { resolveYouTubePlayback } from "../server/services/youtube";
-import { sanitiseQuery, sanitiseId, checkRateLimit } from "../server/middleware/security";
+import { sanitiseQuery, checkRateLimit } from "../server/middleware/security";
+
+function limitCaller(endpoint: string, limit = 60) {
+  // On Vercel the platform provides the client IP; elsewhere use the runtime
+  // connection address and a shared fallback rather than user-supplied text.
+  const address = (process.env.VERCEL ? getRequestHeader("x-vercel-forwarded-for")?.split(",")[0]?.trim() : undefined)
+    || getRequestIP() || "unknown";
+  checkRateLimit(endpoint + ":" + address, limit);
+}
 
 // ─── Shared Track Shape ──────────────────────────────────────────
 
@@ -77,7 +86,7 @@ export const hybridSearchFn = createServerFn({ method: "GET" })
   .handler(async ({ data: rawQuery }) => {
     const query = sanitiseQuery(rawQuery);
     if (!query) return [];
-    checkRateLimit(`search:${query.slice(0, 20)}`);
+    limitCaller("search");
 
     // ── Primary: YouTube Music ──
     try {
@@ -115,7 +124,7 @@ export const getPlaybackSourceFn = createServerFn({ method: "GET" })
     const trackName = sanitiseQuery(data.trackName, 150);
     const artistName = sanitiseQuery(data.artistName, 150);
     if (!trackName) return null;
-    checkRateLimit(`playback:${trackName.slice(0, 20)}`);
+    limitCaller("playback");
 
     // ── Primary: fast music search resolution ──
     try {
@@ -146,7 +155,7 @@ export const getFallbackSourceFn = createServerFn({ method: "GET" })
     const trackName = sanitiseQuery(data.trackName, 150);
     const artistName = sanitiseQuery(data.artistName, 150);
     if (!trackName) return null;
-    checkRateLimit(`fallback:${trackName.slice(0, 20)}`);
+    limitCaller("fallback");
     try {
       const YouTube = require("youtube-sr").default;
       const results = await YouTube.search(`${artistName} ${trackName} lyrics audio`, { limit: 1 });
@@ -168,7 +177,7 @@ export const getRecommendationsFn = createServerFn({ method: "GET" })
   .handler(async ({ data: rawId }) => {
     const trackId = sanitiseQuery(rawId, 256);
     if (!trackId) return [];
-    checkRateLimit(`recs:${trackId.slice(0, 20)}`, 120); // slightly higher limit for autoplay
+    limitCaller("recommendations", 120); // slightly higher limit for autoplay
 
     if (!trackId.startsWith("spotify:")) {
       if (trackId.length <= 12) {
@@ -204,7 +213,10 @@ import { searchAlbums, searchPlaylist } from "../server/services/youtubeMusic";
 
 export const omniSearchFn = createServerFn({ method: "GET" })
   .inputValidator((data: string) => data)
-  .handler(async ({ data: query }) => {
+  .handler(async ({ data: rawQuery }) => {
+    const query = sanitiseQuery(rawQuery);
+    if (!query) return { tracks: [], albums: [], playlists: [] };
+    limitCaller("omni");
     try {
       const [tracks, albums, playlists] = await Promise.all([
         searchYouTubeMusic(query, 20),
@@ -237,6 +249,7 @@ export const omniSearchFn = createServerFn({ method: "GET" })
 export const getAlbumDetailsFn = createServerFn({ method: "GET" })
   .inputValidator((data: any) => data)
   .handler(async ({ data }) => {
+    limitCaller("album");
     try {
       const albumId = typeof data === "string" ? data : data.id;
       const fallbackArtist = typeof data === "string" ? "" : data.artist;
@@ -261,6 +274,7 @@ export const getAlbumDetailsFn = createServerFn({ method: "GET" })
 export const getPlaylistDetailsFn = createServerFn({ method: "GET" })
   .inputValidator((data: any) => data)
   .handler(async ({ data }) => {
+    limitCaller("playlist");
     try {
       const playlistId = typeof data === "string" ? data : data.id;
       const fallbackArtist = typeof data === "string" ? "" : data.artist;

@@ -16,6 +16,7 @@ import {
   Maximize2,
   Minimize2,
   GripVertical,
+  Search, Loader2, Mic2, Radio, Music2, VolumeX,
 } from "lucide-react";
 import { usePlayback, type Track } from "@/hooks/usePlayback";
 import { useUserProfile } from "@/hooks/useUserProfile";

@@ -153,3 +153,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 <div align="center">
   <sub>Built with ❤️ and too many late nights — Sautrik Roy © 2026</sub>
 </div>
+
+## Local engineering verification
+
+Use Node.js 22. The repository includes automated unit and regression tests, browser smoke tests against the production preview, a Docker-backed PostgreSQL RLS suite, and a local HTTP load benchmark. See [engineering architecture and verification](docs/architecture.md) for commands and scope. These checks use synthetic accounts and local fixtures; external OAuth and live audio services are outside the test suite.

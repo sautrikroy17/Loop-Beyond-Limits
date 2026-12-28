@@ -1120,7 +1120,6 @@ function ProfileTab({ onClose }: { onClose: () => void }) {
               <TrackRow
                 key={t.id}
                 track={t}
-                index={i}
                 onPlay={() => {
                   playTrack(t);
                   onClose();
@@ -1375,7 +1374,6 @@ export function ProfileModal({
                             <TrackRow
                               key={t.id}
                               track={t}
-                              index={i}
                               showDuration={true}
                               onPlay={() => {
                                 playTrack(t);
@@ -1399,7 +1397,6 @@ export function ProfileModal({
                             <TrackRow
                               key={t.id}
                               track={t}
-                              index={i}
                               showDuration={true}
                               onPlay={() => {
                                 playTrack(t);

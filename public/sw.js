@@ -4,7 +4,7 @@
  * Offline-downloaded tracks are stored in IndexedDB (offlineDB.ts) — not here.
  */
 
-const CACHE_NAME = "loop-shell-v3";
+const CACHE_NAME = "loop-shell-v4";
 
 // Assets to pre-cache on install (app shell)
 const SHELL_ASSETS = [

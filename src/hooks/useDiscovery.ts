@@ -18,12 +18,14 @@ export interface DiscoveryTrack {
   albumArt: string;
   youtubeId: string;
   durationMs?: number;
+  microLabel?: string;
 }
 
 export interface DiscoverySection {
   id: string;
   title: string;
   icon?: string;
+  type?: "tracks" | "albums" | "playlists";
   tracks: DiscoveryTrack[];
 }
 

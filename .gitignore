@@ -43,3 +43,8 @@ test_next3.json
 *.sln
 *.sw?
 .vercel
+
+# Local automated test and benchmark artifacts
+test-results/
+playwright-report/
+coverage/

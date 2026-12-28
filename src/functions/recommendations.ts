@@ -268,7 +268,7 @@ export const getDiscoverySectionsFn = createServerFn({ method: "GET" })
     function unwrap(index: number): DiscoveryTrack[] {
       const r = results[index];
       const raw = r?.status === "fulfilled" ? r.value : [];
-      return deduplicateTracks(raw.filter(isPremiumTrack));
+      return deduplicateTracks(raw.filter((item): item is DiscoveryTrack => "youtubeId" in item && isPremiumTrack(item)));
     }
 
     function unwrapAlbums(index: number): DiscoveryTrack[] {

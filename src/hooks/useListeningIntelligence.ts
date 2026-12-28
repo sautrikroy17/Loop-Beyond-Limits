@@ -128,6 +128,7 @@ interface IntelligenceState {
   artistWeights: Record<string, number>;
 
   // Actions
+  injectLiveTrack: (track: Pick<PlayEvent, "trackId" | "title" | "artist" | "timestamp">) => void;
   recordPlay: (event: Omit<PlayEvent, "genres"> & { title: string; artist: string }) => void;
   markLiked: (trackId: string) => void;
   markSkip: (trackId: string) => void;

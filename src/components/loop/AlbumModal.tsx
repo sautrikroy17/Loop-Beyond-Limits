@@ -45,8 +45,8 @@ export function AlbumModal({ album, onClose }: AlbumModalProps) {
   const handleInstantPlay = () => {
     if (tracks.length > 0) {
       // Play the first track and queue the rest
-      setQueue(tracks);
       playTrack(tracks[0]);
+      setQueue(tracks.slice(1));
     }
   };
 

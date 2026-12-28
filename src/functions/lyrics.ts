@@ -223,8 +223,8 @@ function pickBest(items: any[], targetTitle: string, targetArtist: string): Lyri
 
   const scored = items
     .map((item) => {
-      const itemTitle = (item.trackName ?? "").toLowerCase();
-      const itemArtist = (item.artistName ?? "").toLowerCase();
+      const itemTitle = String(item.trackName ?? "").toLowerCase();
+      const itemArtist = String(item.artistName ?? "").toLowerCase();
 
       const titleScore = similarity(itemTitle, targetTitle.toLowerCase());
 

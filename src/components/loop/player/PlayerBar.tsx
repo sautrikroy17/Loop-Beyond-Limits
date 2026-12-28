@@ -33,6 +33,7 @@ import {
 import { useState, useRef, useEffect, useCallback } from "react";
 import { WhiteSlider } from "./WhiteSlider";
 import { usePlayback } from "@/hooks/usePlayback";
+import { useListeningIntelligence } from "@/hooks/useListeningIntelligence";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { subscribeToAudio } from "@/hooks/useAudioData";
 import { useAuth } from "@/hooks/useAuth";
